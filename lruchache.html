@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LRU Cache Visualizer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --accent: #38bdf8;
+  --danger: #ef4444;
+  --success: #22c55e;
+}
+
+* {
+  box-sizing: border-box;
+  font-family: "Segoe UI", sans-serif;
+}
+
+body {
+  background: linear-gradient(135deg, #020617, #0f172a);
+  color: #fff;
+  min-height: 100vh;
+  margin: 0;
+  padding: 20px;
+}
+
+.container {
+  max-width: 1100px;
+  margin: auto;
+}
+
+h1 {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #94a3b8;
+  margin-bottom: 30px;
+}
+
+/* Controls */
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 15px;
+  background: rgba(255,255,255,0.05);
+  padding: 20px;
+  border-radius: 16px;
+  backdrop-filter: blur(10px);
+}
+
+input, button {
+  padding: 12px;
+  border-radius: 10px;
+  border: none;
+  outline: none;
+  font-size: 15px;
+}
+
+input {
+  background: #020617;
+  color: white;
+  border: 1px solid #334155;
+}
+
+button {
+  background: var(--accent);
+  color: #020617;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:hover {
+  transform: translateY(-2px);
+  opacity: 0.9;
+}
+
+/* Cache Display */
+.cache-container {
+  margin-top: 40px;
+}
+
+.cache-title {
+  margin-bottom: 12px;
+  font-size: 18px;
+}
+
+.cache {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.cache-card {
+  background: var(--card);
+  padding: 16px;
+  border-radius: 14px;
+  min-width: 150px;
+  position: relative;
+  animation: slideIn 0.3s ease;
+}
+
+.cache-card.mru {
+  border: 2px solid var(--success);
+}
+
+.cache-card.lru {
+  border: 2px solid var(--danger);
+}
+
+.key {
+  font-size: 14px;
+  color: #94a3b8;
+}
+
+.value {
+  font-size: 18px;
+  font-weight: bold;
+  margin-top: 6px;
+}
+
+.badge {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  background: var(--accent);
+  color: #020617;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+/* Status */
+.status {
+  margin-top: 25px;
+  padding: 15px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 12px;
+  min-height: 48px;
+}
+
+@keyframes slideIn {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h1>LRU Cache Visualizer</h1>
+  <p class="subtitle">Interactive visualization of Least Recently Used Cache</p>
+
+  <div class="controls">
+    <input type="number" id="capacity" placeholder="Cache Capacity" min="1">
+    <input type="text" id="key" placeholder="Key">
+    <input type="text" id="value" placeholder="Value (string or number)">
+    <button onclick="put()">PUT</button>
+    <input type="text" id="getKey" placeholder="Get Value by Key">
+    <button onclick="get()">GET</button>
+  </div>
+
+  <div class="cache-container">
+    <div class="cache-title">Cache (MRU ➜ LRU)</div>
+    <div class="cache" id="cache"></div>
+  </div>
+
+  <div class="status" id="status">Status messages will appear here...</div>
+</div>
+
+<script>
+let capacity = 0;
+let cacheMap = new Map();
+
+function setStatus(msg, color = "#38bdf8") {
+  const status = document.getElementById("status");
+  status.innerHTML = msg;
+  status.style.borderLeft = `4px solid ${color}`;
+}
+
+function put() {
+  const capInput = document.getElementById("capacity");
+  if (capacity === 0) {
+    capacity = parseInt(capInput.value);
+    if (!capacity || capacity < 1) {
+      setStatus("Please enter a valid cache capacity.", "#ef4444");
+      return;
+    }
+    capInput.disabled = true;
+  }
+
+  const key = document.getElementById("key").value;
+  let value = document.getElementById("value").value;
+
+  if (key === "") {
+    setStatus("Key cannot be empty.", "#ef4444");
+    return;
+  }
+
+  if (!isNaN(value)) value = Number(value);
+
+  if (cacheMap.has(key)) {
+    cacheMap.delete(key);
+    setStatus(`Updated key "${key}". Moved to MRU.`, "#22c55e");
+  } else if (cacheMap.size >= capacity) {
+    const lruKey = cacheMap.keys().next().value;
+    cacheMap.delete(lruKey);
+    setStatus(`Evicted LRU key "${lruKey}".`, "#ef4444");
+  } else {
+    setStatus(`Inserted key "${key}".`, "#22c55e");
+  }
+
+  cacheMap.set(key, value);
+  renderCache();
+}
+
+function get() {
+  const key = document.getElementById("getKey").value;
+  if (!cacheMap.has(key)) {
+    setStatus(`Key "${key}" not found.`, "#ef4444");
+    return;
+  }
+
+  const value = cacheMap.get(key);
+  cacheMap.delete(key);
+  cacheMap.set(key, value);
+  setStatus(`Key "${key}" found. Value = ${value}`, "#22c55e");
+  renderCache();
+}
+
+function renderCache() {
+  const container = document.getElementById("cache");
+  container.innerHTML = "";
+
+  const entries = Array.from(cacheMap.entries()).reverse();
+
+  entries.forEach(([key, value], index) => {
+    const card = document.createElement("div");
+    card.className = "cache-card";
+    if (index === 0) card.classList.add("mru");
+    if (index === entries.length - 1) card.classList.add("lru");
+
+    card.innerHTML = `
+      <div class="key">Key: ${key}</div>
+      <div class="value">Value: ${value}</div>
+      ${index === 0 ? '<div class="badge">MRU</div>' : ''}
+      ${index === entries.length - 1 ? '<div class="badge">LRU</div>' : ''}
+    `;
+    container.appendChild(card);
+  });
+}
+</script>
+</body>
+</html>
